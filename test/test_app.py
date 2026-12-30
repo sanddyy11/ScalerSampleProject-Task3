@@ -18,7 +18,7 @@ import pytest
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
 app_path = os.path.abspath(
-    os.path.join(current_dir, "..", "app", "app.py")
+    os.path.join(current_dir, "..", "devops-task-board", "app.py")
 )
 
 if not os.path.exists(app_path):
@@ -74,35 +74,69 @@ def test_server():
 # Reset task data before each test
 # --------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
-def reset_tasks():
+def reset_tasks(monkeypatch):
     """
-    Ensure tests are independent by restoring
-    the original application task state.
+    Provide isolated mock database operations for each test.
+    No real PostgreSQL connection is required.
     """
 
-    with app.LOCK:
-        app.TASKS.clear()
+    tasks = [
+        {
+            "id": 1,
+            "title": "Build Docker image",
+            "done": True
+        },
+        {
+            "id": 2,
+            "title": "Deploy application to Kubernetes",
+            "done": False
+        },
+        {
+            "id": 3,
+            "title": "Configure Prometheus monitoring",
+            "done": False
+        }
+    ]
 
-        app.TASKS.extend([
-            {
-                "id": 1,
-                "title": "Build Docker image",
-                "done": True
-            },
-            {
-                "id": 2,
-                "title": "Deploy application to Kubernetes",
-                "done": False
-            },
-            {
-                "id": 3,
-                "title": "Configure Prometheus monitoring",
-                "done": False
-            }
-        ])
+    def fake_get_tasks():
+        return [dict(task) for task in tasks]
 
-        app.NEXT_ID = 4
+    def fake_create_task(title):
+        task = {
+            "id": max(
+                (t["id"] for t in tasks),
+                default=0
+            ) + 1,
+            "title": title,
+            "done": False
+        }
+
+        tasks.append(task)
+        return dict(task)
+
+    def fake_update_task(task_id, done):
+        for task in tasks:
+            if task["id"] == task_id:
+                task["done"] = done
+                return dict(task)
+
+        return None
+
+    def fake_delete_task(task_id):
+        for index, task in enumerate(tasks):
+            if task["id"] == task_id:
+                tasks.pop(index)
+                return True
+
+        return False
+
+    monkeypatch.setattr(app, "get_tasks", fake_get_tasks)
+    monkeypatch.setattr(app, "create_task", fake_create_task)
+    monkeypatch.setattr(app, "update_task", fake_update_task)
+    monkeypatch.setattr(app, "delete_task", fake_delete_task)
+    monkeypatch.setattr(app, "check_database", lambda: True)
 
 
 # --------------------------------------------------

@@ -1,0 +1,56 @@
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: taskboard-network-policy
+  namespace: task-board
+spec:
+  podSelector:
+    matchLabels:
+      app: taskboard
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  # Allow incoming traffic only from the tools namespace
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tools
+      ports:
+        - protocol: TCP
+          port: 8080
+
+  # Allow DNS and PostgreSQL connections only
+  egress:
+    # DNS to CoreDNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+
+    # PostgreSQL in RDS private subnet 1
+    - to:
+        - ipBlock:
+            cidr: 10.0.21.0/24
+      ports:
+        - protocol: TCP
+          port: 5432
+
+    # PostgreSQL in RDS private subnet 2
+    - to:
+        - ipBlock:
+            cidr: 10.0.22.0/24
+      ports:
+        - protocol: TCP
+          port: 5432

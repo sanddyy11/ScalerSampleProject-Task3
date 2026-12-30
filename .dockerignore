@@ -1,0 +1,30 @@
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Terraform
+terraform/
+
+# Kubernetes and documentation
+k8s/
+docs/
+test/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
